@@ -1,0 +1,530 @@
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local previous = playerGui:FindFirstChild("ParallaxEngineLauncher")
+if previous then previous:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ParallaxEngineLauncher"
+gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.None
+gui.DisplayOrder = 80
+
+
+local rgb = Color3.fromRGB
+local ink, dim = rgb(228, 226, 239), rgb(169, 162, 185)
+local violet, periwinkle = rgb(157, 122, 199), rgb(112, 132, 194)
+
+
+local function create(class, parent, properties)
+	local object = Instance.new(class)
+	for key, value in pairs(properties) do
+		object[key] = value
+	end
+	object.Parent = parent
+	return object
+end
+
+local function tween(object, duration, properties)
+	local animation = TweenService:Create(object, TweenInfo.new(duration, Enum.EasingStyle.Quint), properties)
+	animation:Play()
+	return animation
+end
+
+local function frame(parent, name, color)
+	return create("Frame", parent, {Name = name, BorderSizePixel = 0, BackgroundColor3 = color})
+end
+
+local function text(parent, name, content, size, font, color)
+	return create("TextLabel", parent, {
+		Name = name, Text = content, TextSize = size, Font = font, TextColor3 = color,
+		BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
+	})
+end
+
+local function rect(object, x, y, w, h)
+	object.Position = UDim2.fromOffset(x, y)
+	object.Size = UDim2.fromOffset(w, h)
+	return object
+end
+
+local function corners(object, radius)
+	create("UICorner", object, {CornerRadius = UDim.new(0, radius)})
+end
+
+local root = create("Frame", gui, {
+	Name = "Launcher", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+})
+local veil = frame(root, "Backdrop", rgb(0, 0, 0))
+veil.BackgroundTransparency = 0.035
+veil.Size = UDim2.fromScale(1, 1)
+create("UIGradient", veil, {
+	Rotation = 24,
+	Color = ColorSequence.new(rgb(1, 1, 3), rgb(15, 9, 24)),
+	Transparency = NumberSequence.new(0, 0.08),
+})
+
+local sky = frame(root, "Starfield", Color3.new())
+sky.BackgroundTransparency = 1
+sky.Size = UDim2.fromScale(1, 1)
+
+local art = frame(root, "Eclipse", Color3.new())
+art.BackgroundTransparency = 1
+
+local function sphere(parent, name, color, z)
+	local body = frame(parent, name, color)
+	body.AnchorPoint = Vector2.new(0.5, 0.5)
+	body.Position = UDim2.fromScale(0.5, 0.5)
+	body.BackgroundTransparency = 1
+	body.ZIndex = z
+	create("UICorner", body, {CornerRadius = UDim.new(0.5, 0)})
+	return body
+end
+
+local random = Random.new(501)
+local stars = {}
+for index = 1, 138 do
+	local color = index % 3 == 0 and violet or periwinkle:Lerp(ink, 0.69)
+	local large = index % 7 == 0
+	local diameter = random:NextNumber(0.9, large and 3.6 or 2.2)
+	local position = UDim2.fromScale(random:NextNumber(), random:NextNumber())
+	local core = sphere(sky, "StarCore", color, 3)
+	core.Position = position
+	local halo = sphere(sky, "StarHalo", color, 1)
+	halo.Position = position
+	local haze = sphere(sky, "StarHaze", color, 1)
+	haze.Position = position
+	local flare
+	if large then
+		flare = frame(sky, "Diffraction", color)
+		flare.AnchorPoint = Vector2.new(0.5, 0.5)
+		flare.Position = position
+		flare.Rotation = random:NextNumber(-21, 21)
+		flare.BackgroundTransparency = 1
+		create("UIGradient", flare, {Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})})
+	end
+	stars[index] = {
+		core = core, halo = halo, haze = haze, flare = flare, size = diameter,
+		phase = random:NextNumber(0, 1), period = random:NextNumber(4, 11),
+		light = random:NextNumber(0.25, 0.78),
+	}
+end
+
+local corona = {}
+for index = 1, 14 do
+	corona[index] = sphere(art, "Corona", violet, 2)
+end
+local rim = sphere(art, "Sunlight", violet, 3)
+local planet = sphere(art, "Planet", rgb(18, 13, 29), 4)
+create("UIGradient", planet, {
+	Rotation = 35,
+	Color = ColorSequence.new(rgb(148, 147, 192), rgb(9, 6, 15)),
+})
+local dust = {}
+for index = 1, 106 do
+	local diameter = random:NextNumber(1, 3)
+	dust[index] = {
+		body = sphere(art, "OrbitalDust", violet, 2),
+		phase = random:NextNumber(0, math.pi * 2),
+		band = random:NextNumber(1.37, 1.95),
+		size = diameter,
+	}
+end
+
+local ruler = frame(root, "Edge", rgb(118, 96, 151))
+ruler.BackgroundTransparency = 0.76
+
+local panel = frame(root, "Controls", rgb(10, 12, 15))
+panel.BackgroundTransparency = 1
+
+local title = text(panel, "Title", "parallax engine launcher", 64, Enum.Font.GothamBold, Color3.new(1, 1, 1))
+local titleGradient = create("UIGradient", title, {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, rgb(125, 134, 198)),
+		ColorSequenceKeypoint.new(0.34, rgb(125, 134, 198)),
+		ColorSequenceKeypoint.new(0.47, rgb(198, 182, 248)),
+		ColorSequenceKeypoint.new(0.53, rgb(234, 218, 255)),
+		ColorSequenceKeypoint.new(0.66, rgb(151, 122, 200)),
+		ColorSequenceKeypoint.new(1, rgb(125, 134, 198)),
+	}),
+})
+title.TextWrapped = true
+title.TextYAlignment = Enum.TextYAlignment.Center
+local emblem = frame(panel, "ParallaxMark", Color3.new())
+emblem.BackgroundTransparency = 1
+local emblemScale = create("UIScale", emblem, {Scale = 1})
+
+local function facet(name, x, y, size, color, transparency)
+	local piece = frame(emblem, name, color)
+	piece.AnchorPoint = Vector2.new(0.5, 0.5)
+	piece.Position = UDim2.fromOffset(x, y)
+	piece.Size = UDim2.fromOffset(size, size)
+	piece.Rotation = 45
+	piece.BackgroundTransparency = transparency
+	return piece
+end
+
+local leftFacet = facet("BlueFacet", 8, 10, 8, periwinkle, 0.18)
+local rightFacet = facet("VioletFacet", 27, 10, 8, violet, 0.18)
+local coreFacet = facet("CoreFacet", 17.5, 10, 12, ink, 0.12)
+
+
+local function branch(name, line, description)
+	local button = create("TextButton", panel, {
+		Name = name, Text = "", AutoButtonColor = false, BorderSizePixel = 0, ClipsDescendants = true,
+		BackgroundColor3 = rgb(10, 8, 15),
+	})
+	corners(button, 7)
+	local stroke = create("UIStroke", button, {
+		Color = rgb(102, 87, 130), Transparency = 0.75, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+	local nameLabel = text(button, "BranchName", line, 19, Enum.Font.GothamMedium, ink)
+	local note = text(button, "Description", description, 12, Enum.Font.Code, dim)
+	note.TextWrapped = true
+	local radio = text(button, "Radio", "○", 23, Enum.Font.GothamMedium, dim)
+	radio.TextXAlignment = Enum.TextXAlignment.Center
+	radio.AnchorPoint = Vector2.new(1, 0)
+	radio.Position = UDim2.new(1, -13, 0, 11)
+	radio.Size = UDim2.fromOffset(28, 30)
+	nameLabel.Position = UDim2.fromOffset(16, description == "" and 0 or 8)
+	nameLabel.Size = UDim2.new(1, -58, description == "" and 1 or 0, description == "" and 0 or 27)
+	note.Position = UDim2.fromOffset(16, 36)
+	note.Size = UDim2.new(1, -59, 1, -41)
+	note.TextYAlignment = Enum.TextYAlignment.Top
+	
+	local flash = frame(button, "ClickWave", violet)
+	flash.Size = UDim2.new(0, 164, 1, 0)
+	flash.Position = UDim2.fromOffset(-164, 0)
+	flash.BackgroundTransparency = 1
+	create("UIGradient", flash, {Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.64, 0.28),
+		NumberSequenceKeypoint.new(1, 1),
+	})})
+	local backing = frame(button, "SelectedEdge", violet)
+	backing.AnchorPoint = Vector2.new(0, 0.5)
+	backing.Position = UDim2.fromScale(0, 0.5)
+	backing.Size = UDim2.fromOffset(3, 0)
+	backing.BackgroundTransparency = 0.17
+	local contentScale = create("UIScale", radio, {Scale = 1})
+	return {button = button, radio = radio, stroke = stroke, hover = false,
+		flash = flash, edge = backing, radioScale = contentScale, nameLabel = nameLabel}
+end
+
+local branches = {
+	Stable = branch("Stable", "stable branch", ""),
+	Beta = branch("Beta", "beta brach", "always try using this if dont know report"),
+}
+local launch = create("TextButton", panel, {
+	Name = "Launch", Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+	BackgroundColor3 = violet, ClipsDescendants = true, Modal = true,
+})
+corners(launch, 7)
+local launchLabel = text(launch, "Caption", "", 15, Enum.Font.GothamBold, rgb(12, 8, 19))
+launchLabel.Position = UDim2.fromOffset(16, 0)
+launchLabel.Size = UDim2.new(1, -55, 1, 0)
+local arrow = text(launch, "Arrow", "→", 24, Enum.Font.GothamMedium, rgb(12, 8, 19))
+arrow.Position = UDim2.new(1, -42, 0, 0)
+arrow.Size = UDim2.new(0, 33, 1, 0)
+local sheen = frame(launch, "Refraction", rgb(255, 255, 255))
+sheen.Size = UDim2.new(0, 72, 1, 0)
+sheen.BackgroundTransparency = 0.5
+create("UIGradient", sheen, {
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.43),
+		NumberSequenceKeypoint.new(1, 1),
+	}),
+})
+sheen.Position = UDim2.fromOffset(-74, 0)
+
+for _, name in ipairs({"ParallaxBlur", "ParallaxGrade"}) do
+	local previousEffect = Lighting:FindFirstChild(name)
+	if previousEffect then previousEffect:Destroy() end
+end
+local blur = create("BlurEffect", Lighting, {Name = "ParallaxBlur", Size = 0})
+local grade = create("ColorCorrectionEffect", Lighting, {
+	Name = "ParallaxGrade", Saturation = 0, Contrast = 0, TintColor = Color3.new(1, 1, 1),
+})
+tween(blur, 0.85, {Size = 16})
+tween(grade, 0.85, {Saturation = -0.55, Contrast = 0.09})
+
+local selected = "Beta"
+local accent = violet
+
+local artColor = violet
+local busy = false
+
+
+local compact = false
+
+local function layout()
+	local w, h = root.AbsoluteSize.X, root.AbsoluteSize.Y
+	if w < 80 or h < 80 then return end
+	compact = w < 780
+	local width = compact and math.min(480, w - 42) or math.min(465, w * 0.39)
+	local x = compact and (w - width) / 2 or math.max(42, w * 0.092)
+	local top = compact and math.max(18, (h - 410) * 0.72) or math.max(24, (h - 386) / 2)
+	local short = h < 445
+	if short then top = 12 end
+	rect(panel, x, top, width, 384)
+	local titleHeight = short and 69 or 138
+	title.TextSize = short and math.min(39, math.floor(width / 8.7)) or math.min(59, math.floor(width / 8.2))
+	rect(title, 0, 14, width, titleHeight)
+	rect(emblem, 0, -8, 36, 20)
+	local start = titleHeight + 26
+	rect(branches.Stable.button, 0, start, width, 54)
+	rect(branches.Beta.button, 0, start + 62, width, 76)
+	rect(launch, 0, start + 151, width, 53)
+	rect(ruler, x, math.min(h - 8, top + start + 242), width, 1)
+	local artWidth = compact and math.max(160, w * 0.83) or w * 0.55
+	local artHeight = compact and math.min(w * 0.61, h * 0.38) or h * 0.84
+	rect(art, compact and (w - artWidth) / 2 or w * 0.45,
+		compact and math.max(-25, top - artHeight * 0.58) or h * 0.08, artWidth, artHeight)
+end
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+layout()
+
+local launchHover = false
+local function paintLaunch()
+	tween(launch, 0.22, {
+		BackgroundColor3 = launchHover and accent:Lerp(ink, 0.43) or accent,
+	})
+end
+
+local function style(name, item)
+	local active = name == selected
+	local emphasized = active or item.hover
+	item.radio.Text = active and "◉" or "○"
+	tween(item.edge, 0.32, {Size = UDim2.fromOffset(3, active and 29 or (item.hover and 13 or 0)), BackgroundColor3 = accent})
+	tween(item.nameLabel, 0.21, {Position = UDim2.fromOffset(item.hover and 22 or 16, name == "Beta" and 8 or 0)})
+	tween(item.radio, 0.22, {TextColor3 = emphasized and accent:Lerp(ink, 0.44) or dim})
+	item.stroke:SetAttribute("FadeBase", item.hover and 0.06 or (active and 0.28 or 0.76))
+	tween(item.stroke, 0.22, {Color = emphasized and accent or rgb(102, 87, 130)})
+	tween(item.button, 0.22, {
+		BackgroundColor3 = item.hover and accent:Lerp(rgb(15, 9, 24), 0.64)
+			or (active and rgb(26, 15, 39):Lerp(accent, 0.06) or rgb(10, 8, 15)),
+	})
+
+end
+
+local function selectBranch(name)
+	if busy then return end
+	selected = name
+	local beta = name == "Beta"
+	accent = beta and violet or periwinkle
+	
+	launchLabel.Text = "Launch " .. name
+	for key, item in pairs(branches) do style(key, item) end
+	paintLaunch()
+	tween(coreFacet, 0.42, {BackgroundColor3 = accent:Lerp(ink, 0.45)})
+	tween(grade, 0.5, {TintColor = beta and rgb(232, 217, 250) or rgb(220, 227, 252)})
+end
+for name, item in pairs(branches) do
+	item.button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			tween(item.radioScale, 0.16, {Scale = 0.78})
+		end
+	end)
+	item.button.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			tween(item.radioScale, 0.24, {Scale = 1})
+		end
+	end)
+	item.button.Activated:Connect(function()
+		if busy then return end
+		selectBranch(name)
+
+		item.flash.BackgroundColor3 = accent:Lerp(ink, 0.55)
+		item.flash.Position = UDim2.fromOffset(-164, 0)
+		item.flash.BackgroundTransparency = 0.34
+		tween(item.flash, 0.52, {Position = UDim2.fromScale(1, 0), BackgroundTransparency = 1})
+		item.radioScale.Scale = 0.81
+		TweenService:Create(item.radioScale, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+	end)
+	local function refresh()
+		item.hover = item.inside or item.focused or false
+		style(name, item)
+	end
+	item.button.MouseEnter:Connect(function() item.inside = true refresh() end)
+	item.button.MouseLeave:Connect(function() item.inside = false refresh() end)
+	item.button.SelectionGained:Connect(function() item.focused = true refresh() end)
+	item.button.SelectionLost:Connect(function() item.focused = false refresh() end)
+
+
+
+
+end
+branches.Stable.button.NextSelectionDown = branches.Beta.button
+branches.Beta.button.NextSelectionUp = branches.Stable.button
+branches.Beta.button.NextSelectionDown = launch
+launch.NextSelectionUp = branches.Beta.button
+
+local sweep
+local nextShine = 0
+local function illuminate()
+	if sweep then sweep:Cancel() end
+	sheen.Position = UDim2.fromOffset(-74, 0)
+	sweep = tween(sheen, 0.72, {Position = UDim2.fromScale(1.06, 0)})
+end
+local launchInside, launchFocused = false, false
+local function refreshLaunch()
+	launchHover = launchInside or launchFocused
+	paintLaunch()
+	tween(arrow, 0.27, {Position = UDim2.new(1, launchHover and -28 or -42, 0, 0)})
+	if launchHover then nextShine = 0 end
+end
+launch.MouseEnter:Connect(function() launchInside = true refreshLaunch() end)
+launch.MouseLeave:Connect(function() launchInside = false refreshLaunch() end)
+launch.SelectionGained:Connect(function() launchFocused = true refreshLaunch() end)
+launch.SelectionLost:Connect(function() launchFocused = false refreshLaunch() end)
+selectBranch("Beta")
+
+local opacity = create("NumberValue", gui, {Name = "IntroOpacity", Value = 0})
+local fadeProperties = {}
+local function track(object, property, base)
+	table.insert(fadeProperties, {object = object, property = property, base = base})
+end
+for _, object in ipairs(root:GetDescendants()) do
+	if not object:IsDescendantOf(art) and not object:IsDescendantOf(sky) then
+		if object:IsA("TextLabel") then track(object, "TextTransparency", 0) end
+		if object:IsA("GuiObject") and object.BackgroundTransparency < 1 then
+			track(object, "BackgroundTransparency", object.BackgroundTransparency)
+		end
+		if object:IsA("UIStroke") then track(object, "Transparency", object.Transparency) end
+	end
+end
+local function applyOpacity()
+	local visibility = opacity.Value
+	for _, entry in ipairs(fadeProperties) do
+		local base = entry.object:GetAttribute("FadeBase") or entry.base
+		entry.object[entry.property] = 1 - (1 - base) * visibility
+	end
+
+end
+opacity.Changed:Connect(applyOpacity)
+applyOpacity()
+
+local clock = 0
+local render = RunService.RenderStepped:Connect(function(dt)
+	clock += dt
+	local opening = math.max(0, 1 - clock / 0.42)
+	local step = math.floor(clock * 27)
+	local jitter = opening > 0 and (step % 3 - 1) * opening * 4.5 or 0
+	local split = opening > 0 and opening * (step % 2 == 0 and 5 or 1) or 0
+	title.Position = UDim2.fromOffset(jitter, 14)
+	emblem.Position = UDim2.fromOffset(jitter * 0.45, -8 + math.sin(clock * 1.55) * 1.3)
+	emblemScale.Scale = 1 + math.sin(clock * 1.7) * 0.115
+	leftFacet.Position = UDim2.fromOffset(8 - split, 10 + jitter * 0.35)
+	rightFacet.Position = UDim2.fromOffset(27 + split, 10 - jitter * 0.35)
+	if launchHover and clock >= nextShine then
+		nextShine = clock + 2.05
+		illuminate()
+	end
+	applyOpacity()
+	local cycle = (clock % 4.6) / 4.6
+	titleGradient.Offset = Vector2.new(-0.89 + cycle * 1.78, math.sin(clock * 1.3) * 0.12)
+	titleGradient.Rotation = 17 + math.sin(clock * 1.5) * 19
+	for _, item in pairs(branches) do
+		item.flash.Visible = opacity.Value > 0.93
+	end
+	for _, star in ipairs(stars) do
+		local progress = (clock / star.period + star.phase) % 1
+		local pulse = math.sin(math.pi * progress) ^ 3
+		local strength = opacity.Value * star.light * (0.03 + pulse * 0.97)
+		local diameter = star.size * (0.78 + pulse * 0.48)
+		star.core.Size = UDim2.fromOffset(diameter, diameter)
+		star.core.BackgroundTransparency = 1 - strength
+		local glow = diameter * (2.4 + pulse * 0.9)
+		star.halo.Size = UDim2.fromOffset(glow, glow)
+		star.halo.BackgroundTransparency = 1 - strength * 0.25
+		star.haze.Size = UDim2.fromOffset(glow * 1.65, glow * 1.65)
+		star.haze.BackgroundTransparency = 1 - strength * 0.09
+		if star.flare then
+			star.flare.Size = UDim2.fromOffset(diameter * (2 + pulse * 4), 1)
+			star.flare.BackgroundTransparency = 1 - strength * pulse * 0.72
+		end
+	end
+	local visibility = opacity.Value * (compact and 0.34 or 1)
+	artColor = artColor:Lerp(accent, 1 - math.exp(-dt * 3.5))
+	local bounds = art.AbsoluteSize
+	local radius = math.min(bounds.X, bounds.Y) * 0.1515
+	local center = Vector2.new(bounds.X * 0.49, bounds.Y * 0.48)
+	for index, halo in ipairs(corona) do
+		local diameter = radius * (2.04 + index * 0.028)
+		halo.Size = UDim2.fromOffset(diameter, diameter)
+		halo.Position = UDim2.fromOffset(center.X + index * 0.32, center.Y - index * 0.26)
+		halo.BackgroundColor3 = artColor
+		halo.BackgroundTransparency = 1 - visibility * (0.074 - index * 0.0035)
+	end
+	rim.Size = UDim2.fromOffset(radius * 2.025, radius * 2.025)
+	rim.Position = UDim2.fromOffset(center.X, center.Y)
+	rim.BackgroundColor3 = artColor:Lerp(ink, 0.25)
+	rim.BackgroundTransparency = 1 - 0.91 * visibility
+	planet.Size = UDim2.fromOffset(radius * 2, radius * 2)
+	planet.Position = UDim2.fromOffset(center.X - 2, center.Y + 2)
+	planet.BackgroundColor3 = rgb(21, 16, 30):Lerp(artColor, 0.17)
+	planet.BackgroundTransparency = 1 - visibility
+
+	for _, particle in ipairs(dust) do
+		local angle = particle.phase + clock * 0.46 / particle.band
+		local x = math.cos(angle) * radius * particle.band
+		local depth = math.sin(angle)
+		local y = depth * radius * particle.band * 0.26
+		local body = particle.body
+		body.Position = UDim2.fromOffset(center.X + x * 0.91 + y * 0.41, center.Y - x * 0.41 + y * 0.91)
+		body.ZIndex = depth > 0 and 5 or 2
+		local diameter = particle.size * (1 + depth * 0.25)
+		body.Size = UDim2.fromOffset(diameter, diameter)
+		body.BackgroundColor3 = artColor:Lerp(ink, 0.3 + depth * 0.16)
+		body.BackgroundTransparency = 1 - visibility * (0.44 + depth * 0.28)
+	end
+end)
+
+
+local function cleanup()
+	render:Disconnect()
+	blur:Destroy()
+	grade:Destroy()
+end
+gui.Destroying:Connect(cleanup)
+gui.Parent = playerGui
+layout()
+local intro = TweenService:Create(opacity, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Value = 1})
+intro:Play()
+
+local function onStable()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/FoxVFoxyF/parallax-engine/refs/heads/main/alpha.lua", true))()
+end
+
+local function onBeta()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/FoxVFoxyF/parallax-engine/refs/heads/main/beta.lua", true))()
+end
+
+launch.Activated:Connect(function()
+	if busy then return end
+	busy = true
+	local chosenBranch = selected
+	illuminate()
+	tween(blur, 0.53, {Size = 0})
+	tween(grade, 0.53, {Saturation = 0, Contrast = 0, TintColor = Color3.new(1, 1, 1)})
+	intro:Cancel()
+	local fade = TweenService:Create(opacity, TweenInfo.new(0.53, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Value = 0})
+	fade:Play()
+	fade.Completed:Wait()
+	if chosenBranch == "Stable" then
+		onStable()
+	elseif chosenBranch == "Beta" then
+		onBeta()
+	end
+end)
